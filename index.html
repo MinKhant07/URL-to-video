@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pink Glass Player</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Pink Player">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Padauk:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Padauk', sans-serif;
+            background: linear-gradient(135deg, #000000 0%, #111111 50%, #1f0210 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Glassmorphism Classes */
+        .glass-panel {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(236, 72, 153, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+        }
+
+        .glass-input {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(236, 72, 153, 0.2);
+            color: white;
+            backdrop-filter: blur(4px);
+            transition: all 0.3s ease;
+        }
+
+        .glass-input:focus {
+            background: rgba(20, 20, 20, 0.8);
+            border-color: #ec4899;
+            box-shadow: 0 0 15px rgba(236, 72, 153, 0.2);
+            outline: none;
+        }
+
+        .glass-btn {
+            background: linear-gradient(90deg, #be185d 0%, #831843 100%);
+            border: 1px solid rgba(236, 72, 153, 0.3);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .glass-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Video Player Controls */
+        .video-container {
+            touch-action: manipulation;
+            transition: width 0.3s, height 0.3s;
+        }
+
+        /* Fallback Maximize Mode (Fake Fullscreen) */
+        .maximize-mode {
+            position: fixed !important;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100vw !important;
+            height: 100vh !important;
+            z-index: 9999;
+            border-radius: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #000;
+        }
+        
+        .maximize-mode video {
+            height: 100% !important;
+            width: 100% !important;
+        }
+
+        /* On Desktop: Show controls on hover. On Mobile: Toggle via JS class */
+        @media (hover: hover) {
+            .video-container:hover .controls-overlay {
+                opacity: 1;
+                pointer-events: auto;
+            }
+        }
+        
+        .controls-overlay {
+            background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.5) 60%, transparent 100%);
+            transition: opacity 0.3s ease;
+            opacity: 0; /* Default hidden */
+            pointer-events: none;
+        }
+
+        .controls-overlay.show {
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            height: 4px;
+            transition: height 0.2s;
+        }
+
+        input[type=range]:hover {
+            height: 6px;
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #ec4899;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(236, 72, 153, 0.8);
+            margin-top: -5px; 
+            transition: transform 0.1s;
+        }
+
+        input[type=range]::-webkit-slider-thumb:active {
+            transform: scale(1.3);
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Double Tap Animation */
+        .tap-animation {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0,0,0,0.6);
+            border-radius: 50%;
+            padding: 20px;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .tap-animate {
+            animation: ripple 0.5s ease-out;
+        }
+
+        @keyframes ripple {
+            0% { transform: translateY(-50%) scale(0.8); opacity: 0; }
+            20% { opacity: 1; }
+            100% { transform: translateY(-50%) scale(1.5); opacity: 0; }
+        }
+
+        /* Background Shapes */
+        .shape {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            z-index: -1;
+        }
+        .shape-1 {
+            top: -10%;
+            left: -10%;
+            width: 300px;
+            height: 300px;
+            background: #1a1a1a;
+            opacity: 0.8;
+        }
+        .shape-2 {
+            bottom: -10%;
+            right: -10%;
+            width: 250px;
+            height: 250px;
+            background: #831843;
+            opacity: 0.4;
+        }
+    </style>
+</head>
+<body class="text-white p-2 md:p-4">
+
+    <div class="shape shape-1"></div>
+    <div class="shape shape-2"></div>
+
+    <div class="max-w-4xl w-full flex flex-col gap-4">
+        
+        <!-- Header & Input Section -->
+        <div class="glass-panel p-4 md:p-6 rounded-2xl w-full">
+            <h1 class="text-xl md:text-3xl font-bold mb-2 text-white flex items-center">
+                <i data-lucide="play-circle" class="inline-block mr-2 text-pink-500"></i>
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-white to-pink-500">Black & Pink Player</span>
+            </h1>
+            
+            <div class="flex flex-col md:flex-row gap-2 mt-4">
+                <input type="text" id="videoUrl" 
+                    placeholder="Video Link (mp4, mkv, webm) ထည့်ပါ..." 
+                    class="glass-input w-full px-4 py-3 rounded-xl text-sm placeholder-gray-400">
+                <button onclick="loadVideo()" class="glass-btn px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 whitespace-nowrap active:scale-95 transition-transform">
+                    <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                    ဖွင့်မယ်
+                </button>
+            </div>
+            <p id="errorMsg" class="text-red-400 text-xs mt-2 hidden flex items-center gap-1">
+                <i data-lucide="alert-triangle" class="w-3 h-3"></i> ဗီဒီယိုလင့်ခ် မှားယွင်းနေပါသည်။
+            </p>
+        </div>
+
+        <!-- Video Player Section -->
+        <div class="glass-panel p-1 rounded-2xl relative overflow-hidden shadow-2xl video-container group select-none" id="videoContainer">
+            <div class="relative rounded-xl overflow-hidden bg-black aspect-video flex items-center justify-center bg-zinc-900 w-full h-full">
+                
+                <video id="mainVideo" class="w-full h-full object-contain" playsinline>
+                    Your browser does not support the video tag.
+                </video>
+
+                <div id="loader" class="absolute inset-0 flex items-center justify-center bg-black/50 hidden z-30 pointer-events-none">
+                    <div class="animate-spin rounded-full h-10 w-10 md:h-12 md:w-12 border-t-2 border-b-2 border-pink-500"></div>
+                </div>
+
+                <div id="tapLeft" class="tap-animation left-[15%] text-white text-center">
+                    <i data-lucide="rewind" class="w-8 h-8 mx-auto"></i>
+                    <span class="text-xs font-bold">-10s</span>
+                </div>
+                <div id="tapRight" class="tap-animation right-[15%] text-white text-center">
+                    <i data-lucide="fast-forward" class="w-8 h-8 mx-auto"></i>
+                    <span class="text-xs font-bold">+10s</span>
+                </div>
+
+                <div id="touchLayer" class="absolute inset-0 z-10 cursor-pointer" onclick="toggleControls()"></div>
+
+                <button id="centerPlayBtn" class="absolute z-20 transition-all transform hover:scale-110 active:scale-95 hidden" onclick="togglePlay(event)">
+                    <div class="bg-pink-600/80 p-4 md:p-6 rounded-full backdrop-blur-sm shadow-[0_0_20px_rgba(236,72,153,0.5)]">
+                        <i id="centerIcon" data-lucide="play" class="w-8 h-8 md:w-10 md:h-10 text-white fill-white ml-1"></i>
+                    </div>
+                </button>
+
+                <div id="controls" class="controls-overlay absolute bottom-0 left-0 right-0 px-2 pb-2 md:px-4 md:pb-4 pt-10 flex flex-col gap-2 z-30 touch-none">
+                    <div class="w-full group/progress relative h-4 cursor-pointer flex items-center" onclick="event.stopPropagation()">
+                        <input type="range" id="progressBar" value="0" min="0" max="100" step="0.1" 
+                            class="w-full h-1 absolute z-20 opacity-0 cursor-pointer" oninput="seekVideo()" onchange="seekVideoEnd()">
+                        <div class="w-full h-1 bg-gray-600/50 rounded-full relative overflow-hidden pointer-events-none">
+                            <div id="progressFill" class="h-full bg-pink-500 w-0 absolute top-0 left-0"></div>
+                        </div>
+                        <div id="scrubberHead" class="absolute h-3 w-3 bg-white rounded-full shadow shadow-pink-500 pointer-events-none transform -translate-x-1/2 left-0 top-1/2 -translate-y-1/2"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-white" onclick="event.stopPropagation()">
+                        <div class="flex items-center gap-2 md:gap-4">
+                            <button onclick="togglePlay()" class="p-2 hover:bg-white/10 rounded-full transition-colors">
+                                <i id="playIcon" data-lucide="play" class="w-5 h-5 md:w-6 md:h-6 fill-current"></i>
+                            </button>
+
+                            <div class="flex items-center group/volume relative">
+                                <button onclick="toggleMute()" class="p-2 hover:bg-white/10 rounded-full">
+                                    <i id="volumeIcon" data-lucide="volume-2" class="w-5 h-5 md:w-6 md:h-6"></i>
+                                </button>
+                                <div class="w-0 overflow-hidden group-hover/volume:w-20 md:group-hover/volume:w-24 transition-all duration-300 flex items-center ml-1">
+                                    <input type="range" id="volumeBar" min="0" max="1" step="0.1" value="1" 
+                                        class="w-20 md:w-24 h-1 accent-pink-500 bg-gray-600 rounded-lg">
+                                </div>
+                            </div>
+
+                            <div class="text-[10px] md:text-xs font-mono text-gray-200 select-none">
+                                <span id="currentTime">00:00</span> / <span id="duration">00:00</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1 md:gap-3">
+                            <button onclick="skip(-10)" class="p-2 hover:bg-white/10 rounded-full hidden md:block" title="-10s">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="skip(10)" class="p-2 hover:bg-white/10 rounded-full hidden md:block" title="+10s">
+                                <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+                            </button>
+
+                            <button onclick="toggleLock()" id="lockBtn" class="p-2 hover:bg-white/10 rounded-full transition-colors relative" title="Lock Screen">
+                                <i id="lockIcon" data-lucide="unlock" class="w-4 h-4 md:w-5 md:h-5"></i>
+                            </button>
+                            
+                            <button onclick="takeScreenshot()" class="p-2 hover:bg-white/10 rounded-full hidden sm:block" title="Screenshot">
+                                <i data-lucide="camera" class="w-4 h-4 md:w-5 md:h-5"></i>
+                            </button>
+
+                            <button onclick="toggleLoop()" id="loopBtn" class="p-2 hover:bg-white/10 rounded-full text-white/50" title="Loop">
+                                <i data-lucide="repeat" class="w-4 h-4 md:w-5 md:h-5"></i>
+                            </button>
+
+                            <button onclick="cycleSpeed()" id="speedBtn" class="w-8 md:w-10 text-[10px] md:text-xs font-bold border border-white/20 py-1 rounded hover:bg-white/10">1x</button>
+
+                            <button onclick="togglePiP()" class="p-2 hover:bg-white/10 rounded-full hidden sm:block">
+                                <i data-lucide="pip" class="w-4 h-4 md:w-5 md:h-5"></i>
+                            </button>
+
+                            <button onclick="toggleFullscreen()" class="p-2 hover:bg-white/10 rounded-full">
+                                <i id="fsIcon" data-lucide="maximize" class="w-4 h-4 md:w-5 md:h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="lockedOverlay" class="absolute inset-0 z-40 hidden flex items-center justify-center pointer-events-none">
+                    <div class="bg-black/50 p-4 rounded-full backdrop-blur-md animate-pulse">
+                        <i data-lucide="lock" class="w-8 h-8 text-pink-500"></i>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        
+        <div class="text-gray-400 text-xs text-center px-4">
+            <p class="md:hidden">ဘေးဘက်များကို ၂ ချက်ပုတ်၍ ၁၀ စက္ကန့် ရှေ့နောက်ကျော်နိုင်ပါသည်။</p>
+            <p class="hidden md:block">Shortcut Keys: Space (Play/Pause), Arrow Keys (Seek), M (Mute), F (Fullscreen)</p>
+        </div>
+
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        const video = document.getElementById('mainVideo');
+        const controls = document.getElementById('controls');
+        const progressBar = document.getElementById('progressBar');
+        const progressFill = document.getElementById('progressFill');
+        const scrubberHead = document.getElementById('scrubberHead');
+        const playIcon = document.getElementById('playIcon');
+        const centerPlayBtn = document.getElementById('centerPlayBtn');
+        const centerIcon = document.getElementById('centerIcon');
+        const volumeBar = document.getElementById('volumeBar');
+        const volumeIcon = document.getElementById('volumeIcon');
+        const loopBtn = document.getElementById('loopBtn');
+        const loader = document.getElementById('loader');
+        const lockIcon = document.getElementById('lockIcon');
+        
+        let isControlsVisible = false;
+        let controlsTimeout;
+        let lastTap = 0;
+        let isLocked = false;
+
+        // Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then((reg) => console.log('Service worker registered.', reg))
+                    .catch((err) => console.log('Service worker registration failed.', err));
+            });
+        }
+
+        // Initialize
+        function loadVideo() {
+            const url = document.getElementById('videoUrl').value.trim();
+            if (!url) return;
+
+            document.getElementById('errorMsg').classList.add('hidden');
+            loader.classList.remove('hidden');
+            centerPlayBtn.classList.add('hidden');
+            
+            video.src = url;
+            video.load();
+            
+            const playPromise = video.play();
+            if (playPromise !== undefined) {
+                playPromise.then(_ => {
+                    updatePlayState(true);
+                })
+                .catch(error => {
+                    console.warn("Auto-play prevented:", error);
+                    loader.classList.add('hidden');
+                    centerPlayBtn.classList.remove('hidden');
+                    updatePlayState(false);
+                });
+            }
+        }
+
+        function togglePlay(e) {
+            if (e) e.stopPropagation();
+            if (isLocked) return showLockedMsg();
+            
+            if (!video.src || video.src === window.location.href) {
+                const url = document.getElementById('videoUrl').value.trim();
+                if (url) loadVideo();
+                return;
+            }
+
+            if (video.paused) {
+                video.play().catch(error => {
+                    if (error.name === "NotSupportedError" || (video.error)) {
+                             document.getElementById('errorMsg').classList.remove('hidden');
+                             loader.classList.add('hidden');
+                    }
+                });
+            } else {
+                video.pause();
+            }
+        }
+
+        function updatePlayState(playing) {
+            if (playing) {
+                playIcon.setAttribute('data-lucide', 'pause');
+                centerIcon.setAttribute('data-lucide', 'pause');
+                centerPlayBtn.classList.add('hidden'); 
+            } else {
+                playIcon.setAttribute('data-lucide', 'play');
+                centerIcon.setAttribute('data-lucide', 'play');
+                centerPlayBtn.classList.remove('hidden');
+                showControls();
+            }
+            lucide.createIcons();
+        }
+
+        video.addEventListener('play', () => updatePlayState(true));
+        video.addEventListener('pause', () => updatePlayState(false));
+        video.addEventListener('waiting', () => loader.classList.remove('hidden'));
+        video.addEventListener('playing', () => loader.classList.add('hidden'));
+        
+        video.addEventListener('error', (e) => {
+            const err = video.error;
+            let msg = "ဗီဒီယိုဖွင့်မရပါ (Unknown Error)";
+            if (err) {
+                switch (err.code) {
+                    case 1: msg = "အသုံးပြုသူမှ ရပ်တန့်လိုက်ပါသည် (Aborted)"; break;
+                    case 2: msg = "အင်တာနက်ပြဿနာရှိနေပါသည် (Network Error)"; break;
+                    case 3: msg = "ဗီဒီယိုဖိုင်ပျက်နေပါသည် (Decode Error)"; break;
+                    case 4: msg = "ဖိုင် Format မကိုက်ညီပါ (Not Supported)"; break;
+                }
+            }
+            loader.classList.add('hidden');
+            centerPlayBtn.classList.add('hidden');
+            const errorEl = document.getElementById('errorMsg');
+            errorEl.innerHTML = `<i data-lucide="alert-triangle" class="w-3 h-3"></i> ${msg}`;
+            errorEl.classList.remove('hidden');
+            lucide.createIcons();
+        });
+
+        function toggleControls() {
+            if (isLocked) return showLockedMsg();
+            const currentTime = new Date().getTime();
+            const tapLength = currentTime - lastTap;
+            if (tapLength < 300 && tapLength > 0) {
+                clearTimeout(controlsTimeout);
+                return;
+            }
+            lastTap = currentTime;
+
+            if (isControlsVisible) hideControls();
+            else showControls();
+        }
+
+        function showControls() {
+            controls.classList.add('show');
+            isControlsVisible = true;
+            clearTimeout(controlsTimeout);
+            if (!video.paused) {
+                controlsTimeout = setTimeout(hideControls, 3000);
+            }
+        }
+
+        function hideControls() {
+            if (video.paused) return;
+            controls.classList.remove('show');
+            isControlsVisible = false;
+        }
+
+        controls.addEventListener('mousemove', showControls);
+        controls.addEventListener('touchstart', showControls);
+
+        video.addEventListener('timeupdate', () => {
+            if (!isNaN(video.duration)) {
+                const percent = (video.currentTime / video.duration) * 100;
+                progressBar.value = percent;
+                progressFill.style.width = `${percent}%`;
+                scrubberHead.style.left = `${percent}%`;
+                
+                document.getElementById('currentTime').innerText = formatTime(video.currentTime);
+                document.getElementById('duration').innerText = formatTime(video.duration);
+            }
+        });
+
+        function seekVideo() {
+            if (isLocked) return;
+            const time = (progressBar.value / 100) * video.duration;
+            video.currentTime = time;
+            progressFill.style.width = `${progressBar.value}%`;
+            scrubberHead.style.left = `${progressBar.value}%`;
+        }
+        
+        function seekVideoEnd() {
+            if(!video.paused) showControls();
+        }
+
+        const touchLayer = document.getElementById('touchLayer');
+        touchLayer.addEventListener('click', (e) => {
+             const rect = touchLayer.getBoundingClientRect();
+             const x = e.clientX - rect.left;
+             const width = rect.width;
+             const currentTime = new Date().getTime();
+             const tapLength = currentTime - lastTap;
+             
+             if (tapLength < 300 && tapLength > 0) {
+                 if (isLocked) return showLockedMsg();
+                 e.preventDefault();
+                 if (x < width * 0.35) {
+                     skip(-10); animateTap('tapLeft');
+                 } else if (x > width * 0.65) {
+                     skip(10); animateTap('tapRight');
+                 } else {
+                     togglePlay();
+                 }
+             }
+        });
+
+        function animateTap(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('tap-animate');
+            void el.offsetWidth;
+            el.classList.add('tap-animate');
+        }
+
+        function skip(val) {
+            video.currentTime += val;
+            showControls();
+        }
+
+        function toggleLock() {
+            isLocked = !isLocked;
+            const lockBtn = document.getElementById('lockBtn');
+            if (isLocked) {
+                lockIcon.setAttribute('data-lucide', 'lock');
+                lockBtn.classList.add('text-pink-500');
+                hideControls();
+                showLockedMsg();
+            } else {
+                lockIcon.setAttribute('data-lucide', 'unlock');
+                lockBtn.classList.remove('text-pink-500');
+                showControls();
+            }
+            lucide.createIcons();
+        }
+
+        function showLockedMsg() {
+            if (!isLocked) return;
+            const msg = document.getElementById('lockedOverlay');
+            msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 1000);
+            controls.classList.add('show');
+            setTimeout(() => { if(isLocked) controls.classList.remove('show'); }, 2000);
+        }
+        
+        controls.addEventListener('click', (e) => {
+            if (isLocked && !e.target.closest('#lockBtn')) {
+                e.stopPropagation(); e.preventDefault(); showLockedMsg();
+            }
+        }, true);
+
+        function toggleMute() {
+            if(video.muted || video.volume === 0) {
+                video.muted = false; video.volume = 1; volumeBar.value = 1;
+                volumeIcon.setAttribute('data-lucide', 'volume-2');
+            } else {
+                video.muted = true; volumeBar.value = 0;
+                volumeIcon.setAttribute('data-lucide', 'volume-x');
+            }
+            lucide.createIcons();
+        }
+        
+        volumeBar.addEventListener('input', (e) => {
+            video.volume = e.target.value; video.muted = false;
+            if(video.volume == 0) volumeIcon.setAttribute('data-lucide', 'volume-x');
+            else if(video.volume < 0.5) volumeIcon.setAttribute('data-lucide', 'volume-1');
+            else volumeIcon.setAttribute('data-lucide', 'volume-2');
+            lucide.createIcons();
+        });
+
+        function takeScreenshot() {
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            try {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const dataURI = canvas.toDataURL('image/png');
+                const a = document.createElement('a');
+                a.href = dataURI; a.download = 'screenshot.png';
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            } catch (e) {
+                const errorEl = document.getElementById('errorMsg');
+                errorEl.innerHTML = `<i data-lucide="alert-triangle" class="w-3 h-3"></i> Screenshot ရိုက်မရပါ (Security/CORS).`;
+                errorEl.classList.remove('hidden');
+                lucide.createIcons();
+                setTimeout(() => errorEl.classList.add('hidden'), 3000);
+            }
+        }
+
+        function toggleLoop() {
+            video.loop = !video.loop;
+            if (video.loop) {
+                loopBtn.classList.remove('text-white/50'); loopBtn.classList.add('text-pink-500');
+            } else {
+                loopBtn.classList.add('text-white/50'); loopBtn.classList.remove('text-pink-500');
+            }
+        }
+
+        const speeds = [1, 1.25, 1.5, 2, 0.5];
+        let speedIndex = 0;
+        function cycleSpeed() {
+            speedIndex = (speedIndex + 1) % speeds.length;
+            const speed = speeds[speedIndex];
+            video.playbackRate = speed;
+            document.getElementById('speedBtn').innerText = speed + 'x';
+        }
+
+        async function toggleFullscreen() {
+            const container = document.getElementById('videoContainer');
+            const isMaximized = container.classList.contains('maximize-mode');
+            try {
+                if (!document.fullscreenElement && !isMaximized) {
+                    if (container.requestFullscreen) await container.requestFullscreen();
+                    else if (container.webkitRequestFullscreen) await container.webkitRequestFullscreen();
+                    else throw new Error("Native fullscreen not supported");
+                } else {
+                    if (document.fullscreenElement) {
+                        if (document.exitFullscreen) await document.exitFullscreen();
+                    } else if (isMaximized) container.classList.remove('maximize-mode');
+                }
+            } catch (err) {
+                container.classList.toggle('maximize-mode');
+            }
+            updateFullscreenIcon();
+        }
+        
+        document.addEventListener('fullscreenchange', updateFullscreenIcon);
+        
+        function updateFullscreenIcon() {
+            const container = document.getElementById('videoContainer');
+            const isFull = document.fullscreenElement || container.classList.contains('maximize-mode');
+            if (isFull) document.getElementById('fsIcon').setAttribute('data-lucide', 'minimize');
+            else document.getElementById('fsIcon').setAttribute('data-lucide', 'maximize');
+            lucide.createIcons();
+        }
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT') return;
+            switch(e.key.toLowerCase()) {
+                case ' ': case 'k': e.preventDefault(); togglePlay(); break;
+                case 'f': toggleFullscreen(); break;
+                case 'm': toggleMute(); break;
+                case 'arrowright': skip(5); break;
+                case 'arrowleft': skip(-5); break;
+            }
+        });
+    </script>
+</body>
+</html>
